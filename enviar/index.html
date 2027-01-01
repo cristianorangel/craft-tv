@@ -41,7 +41,7 @@ nenhum servidor vê o link, e nada fica guardado.</p>
  * QrCrypto — criptografia de ponta a ponta para "enviar lista pelo celular".
  *
  * A Samsung (app web Tizen) nao consegue escutar conexao local como o
- * Android, entao a lista viaja por um retransmissor publico (ntfy.sh)
+ * Android, entao a lista viaja por um retransmissor publico ntfy (adminforge)
  * SOMENTE criptografada: ChaCha20 + HMAC-SHA256 (encrypt-then-MAC).
  * A chave nasce na TV, vai dentro do QR Code (fragmento # da URL, que
  * nem chega ao servidor da pagina) e nunca sai da tela/celular.
@@ -313,15 +313,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QrCrypto;
     show('Criptografando e enviando...');
     var topic = QrCrypto.deriveKeys(sessionKey).topic;
     var packet = QrCrypto.encrypt(sessionKey, JSON.stringify({ name: name, url: url }));
-    fetch('https://ntfy.sh/' + topic, { method: 'POST', body: packet })
-      .then(function (r) {
-        if (!r.ok) throw new Error('relay ' + r.status);
-        show('Enviado! Olhe para a TV — a lista deve aparecer e carregar.', 'ok');
-      })
-      .catch(function () {
+    // ntfy.sh recusa POST de navegador (403 com Origin); adminforge aceita.
+    var relays = ['https://ntfy.adminforge.de/', 'https://ntfy.sh/'];
+    (function tryRelay(i) {
+      if (i >= relays.length) {
         btn.disabled = false;
         show('Não consegui enviar. Confira a internet do celular e tente de novo.', 'erro');
-      });
+        return;
+      }
+      fetch(relays[i] + topic, { method: 'POST', body: packet })
+        .then(function (r) {
+          if (!r.ok) throw new Error('relay ' + r.status);
+          show('Enviado! Olhe para a TV — a lista deve aparecer e carregar.', 'ok');
+        })
+        .catch(function () { tryRelay(i + 1); });
+    })(0);
   });
 })();
 </script>
